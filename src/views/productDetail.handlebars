@@ -1,0 +1,132 @@
+<!-- views/productDetail.handlebars - Detalle completo de un producto -->
+<div class="product-detail">
+  <a href="/products" class="btn btn-secondary back-btn">← Volver al catálogo</a>
+
+  <div class="detail-container">
+    <!-- Imagen del producto -->
+    <div class="detail-image">
+      {{#if product.thumbnails.length}}
+        <img src="{{product.thumbnails.[0]}}" alt="{{product.title}}" class="detail-img" onerror="this.src='/img/no-image.png'" />
+      {{else}}
+        <div class="detail-img-placeholder">📦</div>
+      {{/if}}
+    </div>
+
+    <!-- Info del producto -->
+    <div class="detail-info">
+      <span class="product-category badge">{{product.category}}</span>
+      <h1 class="detail-title">{{product.title}}</h1>
+      <p class="detail-description">{{product.description}}</p>
+
+      <div class="detail-meta">
+        <div class="meta-item">
+          <span class="meta-label">Código:</span>
+          <span class="meta-value">{{product.code}}</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Precio:</span>
+          <span class="meta-value price-big">${{product.price}}</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Stock disponible:</span>
+          <span class="meta-value {{#unless product.status}}text-danger{{/unless}}">
+            {{#if product.status}}{{product.stock}} unidades{{else}}Sin stock{{/if}}
+          </span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Disponibilidad:</span>
+          <span class="meta-value {{#if product.status}}text-success{{else}}text-danger{{/if}}">
+            {{#if product.status}}Disponible{{else}}No disponible{{/if}}
+          </span>
+        </div>
+      </div>
+
+      <!-- Formulario para agregar al carrito -->
+      {{#if product.status}}
+        <div class="add-to-cart-section">
+          <h3>Agregar al carrito</h3>
+          <div class="cart-form">
+            <label for="cartId">ID del carrito:</label>
+            <input
+              type="text"
+              id="cartId"
+              placeholder="Ingresa el ID de tu carrito"
+              class="input-field"
+            />
+            <button
+              class="btn btn-primary btn-large"
+              onclick="addToCart('{{product._id}}')"
+            >
+              🛒 Agregar al carrito
+            </button>
+          </div>
+          <p class="cart-help">¿No tienes carrito? <a href="#" onclick="createCartAndAdd('{{product._id}}')">Crear uno nuevo</a></p>
+          <div id="cart-feedback" class="cart-feedback"></div>
+        </div>
+      {{else}}
+        <div class="out-of-stock-msg">
+          <p>⚠️ Este producto no está disponible actualmente.</p>
+        </div>
+      {{/if}}
+    </div>
+  </div>
+</div>
+
+<script>
+  // Agregar al carrito existente
+  async function addToCart(productId) {
+    const cartId = document.getElementById('cartId').value.trim();
+    const feedback = document.getElementById('cart-feedback');
+
+    if (!cartId) {
+      feedback.innerHTML = '<span class="error">⚠️ Ingresa el ID de tu carrito</span>';
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/carts/${cartId}/products/${productId}`, {
+        method: 'POST',
+      });
+      const data = await res.json();
+
+      if (data.status === 'success') {
+        feedback.innerHTML = `<span class="success">✅ Producto agregado! <a href="/carts/${cartId}">Ver carrito</a></span>`;
+      } else {
+        feedback.innerHTML = `<span class="error">❌ ${data.message}</span>`;
+      }
+    } catch (err) {
+      feedback.innerHTML = '<span class="error">❌ Error al conectar con el servidor</span>';
+    }
+  }
+
+  // Crear carrito nuevo y agregar producto
+  async function createCartAndAdd(productId) {
+    const feedback = document.getElementById('cart-feedback');
+
+    try {
+      // Crear carrito
+      const cartRes = await fetch('/api/carts', { method: 'POST' });
+      const cartData = await cartRes.json();
+
+      if (cartData.status !== 'success') {
+        feedback.innerHTML = '<span class="error">❌ Error al crear el carrito</span>';
+        return;
+      }
+
+      const cartId = cartData.payload._id;
+      document.getElementById('cartId').value = cartId;
+
+      // Agregar producto al nuevo carrito
+      const addRes = await fetch(`/api/carts/${cartId}/products/${productId}`, {
+        method: 'POST',
+      });
+      const addData = await addRes.json();
+
+      if (addData.status === 'success') {
+        feedback.innerHTML = `<span class="success">✅ Carrito creado y producto agregado! <a href="/carts/${cartId}">Ver carrito</a></span>`;
+      }
+    } catch (err) {
+      feedback.innerHTML = '<span class="error">❌ Error al conectar con el servidor</span>';
+    }
+  }
+</script>

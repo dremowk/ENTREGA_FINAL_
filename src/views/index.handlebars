@@ -1,0 +1,106 @@
+<!-- views/index.handlebars - Lista de productos con filtros y paginación -->
+<div class="page-header">
+  <h1>Catálogo de Productos</h1>
+
+  <!-- Formulario de filtros -->
+  <form class="filters-form" action="/products" method="GET">
+    <div class="filters-row">
+      <div class="filter-group">
+        <label for="query">Buscar por categoría:</label>
+        <input
+          type="text"
+          id="query"
+          name="query"
+          placeholder="Ej: electrónica, ropa..."
+          value="{{currentQuery}}"
+          class="input-field"
+        />
+      </div>
+
+      <div class="filter-group">
+        <label for="sort">Ordenar por precio:</label>
+        <select id="sort" name="sort" class="select-field">
+          <option value="">Sin orden</option>
+          <option value="asc" {{#if (eq currentSort "asc")}}selected{{/if}}>Menor precio</option>
+          <option value="desc" {{#if (eq currentSort "desc")}}selected{{/if}}>Mayor precio</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="limit">Por página:</label>
+        <select id="limit" name="limit" class="select-field">
+          <option value="5" {{#if (eq currentLimit "5")}}selected{{/if}}>5</option>
+          <option value="10" {{#if (eq currentLimit "10")}}selected{{/if}}>10</option>
+          <option value="20" {{#if (eq currentLimit "20")}}selected{{/if}}>20</option>
+        </select>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Filtrar</button>
+      <a href="/products" class="btn btn-secondary">Limpiar</a>
+    </div>
+  </form>
+</div>
+
+<!-- Info de paginación -->
+<div class="pagination-info">
+  <span>Página {{page}} de {{totalPages}}</span>
+</div>
+
+<!-- Grid de productos -->
+{{#if products.length}}
+  <div class="products-grid">
+    {{#each products}}
+      <div class="product-card">
+        {{#if this.thumbnails.length}}
+          <img src="{{this.thumbnails.[0]}}" alt="{{this.title}}" class="product-img" onerror="this.src='/img/no-image.png'" />
+        {{else}}
+          <div class="product-img-placeholder">📦</div>
+        {{/if}}
+
+        <div class="product-info">
+          <span class="product-category">{{this.category}}</span>
+          <h3 class="product-title">{{this.title}}</h3>
+          <p class="product-description">{{this.description}}</p>
+          <div class="product-footer">
+            <span class="product-price">${{this.price}}</span>
+            <span class="product-stock {{#unless this.status}}out-of-stock{{/unless}}">
+              {{#if this.status}}Stock: {{this.stock}}{{else}}Sin stock{{/if}}
+            </span>
+          </div>
+          <a href="/products/{{this._id}}" class="btn btn-primary btn-full">Ver detalle</a>
+        </div>
+      </div>
+    {{/each}}
+  </div>
+{{else}}
+  <div class="empty-state">
+    <p>😕 No se encontraron productos con los filtros aplicados.</p>
+    <a href="/products" class="btn btn-primary">Ver todos los productos</a>
+  </div>
+{{/if}}
+
+<!-- Controles de paginación -->
+{{#if (gt totalPages 1)}}
+  <div class="pagination">
+    {{#if hasPrevPage}}
+      <a href="{{prevLink}}" class="pagination-btn">← Anterior</a>
+    {{else}}
+      <span class="pagination-btn disabled">← Anterior</span>
+    {{/if}}
+
+    {{#each pages}}
+      <a
+        href="/products?page={{this.number}}{{#if ../currentQuery}}&query={{../currentQuery}}{{/if}}{{#if ../currentSort}}&sort={{../currentSort}}{{/if}}&limit={{../currentLimit}}"
+        class="pagination-btn {{#if this.isCurrent}}active{{/if}}"
+      >
+        {{this.number}}
+      </a>
+    {{/each}}
+
+    {{#if hasNextPage}}
+      <a href="{{nextLink}}" class="pagination-btn">Siguiente →</a>
+    {{else}}
+      <span class="pagination-btn disabled">Siguiente →</span>
+    {{/if}}
+  </div>
+{{/if}}

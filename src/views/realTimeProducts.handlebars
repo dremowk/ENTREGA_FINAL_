@@ -1,0 +1,160 @@
+<!-- views/realTimeProducts.handlebars - Gestión en tiempo real -->
+<div class="realtime-page">
+  <div class="page-header">
+    <h1>⚡ Productos en Tiempo Real</h1>
+    <span class="connection-status" id="status">🔴 Desconectado</span>
+  </div>
+
+  <div class="realtime-layout">
+    <!-- Formulario para agregar producto -->
+    <div class="add-product-form card">
+      <h2>Agregar Producto</h2>
+      <div class="form-group">
+        <label>Título *</label>
+        <input type="text" id="title" class="input-field" placeholder="Nombre del producto" />
+      </div>
+      <div class="form-group">
+        <label>Descripción *</label>
+        <textarea id="description" class="input-field" rows="3" placeholder="Descripción"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Código *</label>
+          <input type="text" id="code" class="input-field" placeholder="Ej: PROD001" />
+        </div>
+        <div class="form-group">
+          <label>Precio *</label>
+          <input type="number" id="price" class="input-field" placeholder="0.00" min="0" step="0.01" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Stock *</label>
+          <input type="number" id="stock" class="input-field" placeholder="0" min="0" />
+        </div>
+        <div class="form-group">
+          <label>Categoría *</label>
+          <input type="text" id="category" class="input-field" placeholder="Ej: Electrónica" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Thumbnails (URLs separadas por coma)</label>
+        <input type="text" id="thumbnails" class="input-field" placeholder="https://..." />
+      </div>
+      <button class="btn btn-primary btn-full" onclick="addProduct()">➕ Agregar Producto</button>
+      <div id="form-feedback" class="cart-feedback"></div>
+    </div>
+
+    <!-- Lista de productos en tiempo real -->
+    <div class="realtime-products card">
+      <h2>Lista de Productos</h2>
+      <div id="products-list">
+        {{#each products}}
+          <div class="realtime-product-item" id="prod-{{this._id}}">
+            <div>
+              <strong>{{this.title}}</strong>
+              <span class="badge">{{this.category}}</span>
+            </div>
+            <div class="realtime-product-actions">
+              <span>${{this.price}}</span>
+              <button class="btn btn-danger btn-small" onclick="deleteProduct('{{this._id}}')">🗑️</button>
+            </div>
+          </div>
+        {{/each}}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const socket = io();
+
+  // Estado de conexión
+  socket.on('connect', () => {
+    document.getElementById('status').textContent = '🟢 Conectado';
+  });
+  socket.on('disconnect', () => {
+    document.getElementById('status').textContent = '🔴 Desconectado';
+  });
+
+  // Escuchar eventos del servidor
+  socket.on('productAdded', (product) => {
+    const list = document.getElementById('products-list');
+    const item = document.createElement('div');
+    item.className = 'realtime-product-item';
+    item.id = `prod-${product._id}`;
+    item.innerHTML = `
+      <div>
+        <strong>${product.title}</strong>
+        <span class="badge">${product.category}</span>
+      </div>
+      <div class="realtime-product-actions">
+        <span>$${product.price}</span>
+        <button class="btn btn-danger btn-small" onclick="deleteProduct('${product._id}')">🗑️</button>
+      </div>
+    `;
+    list.prepend(item);
+  });
+
+  socket.on('productDeleted', ({ id }) => {
+    const el = document.getElementById(`prod-${id}`);
+    if (el) el.remove();
+  });
+
+  // Agregar producto
+  async function addProduct() {
+    const feedback = document.getElementById('form-feedback');
+    const thumbnailsRaw = document.getElementById('thumbnails').value;
+    const thumbnails = thumbnailsRaw
+      ? thumbnailsRaw.split(',').map(t => t.trim()).filter(Boolean)
+      : [];
+
+    const body = {
+      title: document.getElementById('title').value.trim(),
+      description: document.getElementById('description').value.trim(),
+      code: document.getElementById('code').value.trim(),
+      price: parseFloat(document.getElementById('price').value),
+      stock: parseInt(document.getElementById('stock').value),
+      category: document.getElementById('category').value.trim(),
+      thumbnails,
+    };
+
+    if (!body.title || !body.description || !body.code || !body.price || !body.stock || !body.category) {
+      feedback.innerHTML = '<span class="error">⚠️ Completa todos los campos obligatorios</span>';
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+
+      if (data.status === 'success') {
+        feedback.innerHTML = '<span class="success">✅ Producto agregado correctamente</span>';
+        // Limpiar formulario
+        ['title','description','code','price','stock','category','thumbnails'].forEach(id => {
+          document.getElementById(id).value = '';
+        });
+      } else {
+        feedback.innerHTML = `<span class="error">❌ ${data.message}</span>`;
+      }
+    } catch (err) {
+      feedback.innerHTML = '<span class="error">❌ Error al conectar con el servidor</span>';
+    }
+  }
+
+  // Eliminar producto
+  async function deleteProduct(pid) {
+    if (!confirm('¿Eliminar este producto?')) return;
+
+    const res = await fetch(`/api/products/${pid}`, { method: 'DELETE' });
+    const data = await res.json();
+
+    if (data.status !== 'success') {
+      alert('Error: ' + data.message);
+    }
+  }
+</script>
